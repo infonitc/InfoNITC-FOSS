@@ -28,7 +28,7 @@ const TYPE_COLORS = {
 function emptyForm() {
   return { name:"", type:"Restaurant", delivery:false, phone:"", mapLink:"", description:"", menuImages:[] };
 }
-function FormBody({ form, setForm, uploading, fileRef, T, onImageUpload }) {
+function FormBody({ form, setForm, uploading, uploadCount, fileRef, T, onImageUpload }) {
   const fv = k => e => setForm(p => ({ ...p, [k]: e.target.value }));
   const ft = k => e => setForm(p => ({ ...p, [k]: e.target.checked }));
   const removeImage = (idx) =>
@@ -81,9 +81,9 @@ function FormBody({ form, setForm, uploading, fileRef, T, onImageUpload }) {
           style={{ width:80, height:80, border:`2px dashed ${T.border}`, borderRadius:8,
             background:T.surface2, color:T.muted, cursor:"pointer", display:"flex",
             flexDirection:"column", alignItems:"center", justifyContent:"center", gap:4, fontSize:11 }}>
-          {uploading ? "Uploading…" : "Add Photo"}
+          {uploading ? (uploadCount > 1 ? `Uploading ${uploadCount}…` : "Uploading…") : "Add Photos"}
         </button>
-        <input ref={fileRef} type="file" accept="image/*" style={{ display:"none" }} onChange={onImageUpload}/>
+        <input ref={fileRef} type="file" accept="image/*" multiple style={{ display:"none" }} onChange={onImageUpload}/>
       </div>
     </div>
   );
@@ -96,6 +96,7 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
   const [form,      setForm]      = useState(emptyForm());
   const [expanded,  setExpanded]  = useState({});
   const [uploading, setUploading] = useState(false);
+  const [uploadCount, setUploadCount] = useState(0);
   const fileRef = useRef();
 
   const [search,      setSearch]      = useState("");
@@ -156,15 +157,30 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
   const toggleExpand = id => setExpanded(e => ({ ...e, [id]: !e[id] }));
 
   const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    e.target.value = ""; // allows picking the same files again later
+    if (files.length === 0) return;
+
     setUploading(true);
-    try {
-      const url = await uploadMenuImage(file, form.id || "new_" + Date.now());
-      setForm(p => ({ ...p, menuImages: [...(p.menuImages || []), url] }));
-    } catch (err) {
-      alert("Image upload failed: " + err.message);
-    } finally { setUploading(false); }
+    setUploadCount(files.length);
+
+    const baseId  = form.id || "new_" + Date.now();
+    const results = await Promise.allSettled(
+      files.map((file, i) => uploadMenuImage(file, `${baseId}_${i}`))
+    );
+
+    const urls   = results.filter(r => r.status === "fulfilled").map(r => r.value);
+    const failed = results.length - urls.length;
+
+    if (urls.length > 0) {
+      setForm(p => ({ ...p, menuImages: [...(p.menuImages || []), ...urls] }));
+    }
+    if (failed > 0) {
+      alert(`${failed} of ${files.length} image(s) failed to upload. Please add those again.`);
+    }
+
+    setUploading(false);
+    setUploadCount(0);
   };
 
   const saveAdd = () => {
@@ -282,10 +298,10 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
         <div style={{ background:T.surface2, border:`1.5px solid ${T.border}`,
           borderRadius:12, padding:16, marginBottom:16 }}>
           <div style={{ fontWeight:700, color:T.navy, marginBottom:4, fontSize:14 }}>New Place</div>
-          <FormBody form={form} setForm={setForm} uploading={uploading} fileRef={fileRef} T={T} onImageUpload={handleImageUpload}/>
+          <FormBody form={form} setForm={setForm} uploading={uploading} uploadCount={uploadCount} fileRef={fileRef} T={T} onImageUpload={handleImageUpload}/>
           <div style={{ display:"flex", gap:8, marginTop:4 }}>
-            <button onClick={saveAdd}
-              style={{ background:T.navy, color:"#fff", border:"none", borderRadius:8, padding:"8px 14px",
+            <button onClick={saveAdd} disabled={uploading}
+              style={{ opacity: uploading ? .6 : 1, background:T.navy, color:"#fff", border:"none", borderRadius:8, padding:"8px 14px",
                 fontSize:13, fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, cursor:"pointer" }}>
               {IC.save} Save
             </button>
@@ -319,10 +335,10 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
             {isEditingThis ? (
               <div style={{ padding:16 }}>
                 <div style={{ fontWeight:700, color:T.navy, marginBottom:8, fontSize:14 }}>Edit Place</div>
-                <FormBody form={form} setForm={setForm} uploading={uploading} fileRef={fileRef} T={T} onImageUpload={handleImageUpload}/>
+                <FormBody form={form} setForm={setForm} uploading={uploading} uploadCount={uploadCount} fileRef={fileRef} T={T} onImageUpload={handleImageUpload}/>
                 <div style={{ display:"flex", gap:8, marginTop:4 }}>
-                  <button onClick={saveEdit}
-                    style={{ background:T.navy, color:"#fff", border:"none", borderRadius:8, padding:"8px 14px",
+                  <button onClick={saveEdit} disabled={uploading}
+                    style={{ opacity: uploading ? .6 : 1, background:T.navy, color:"#fff", border:"none", borderRadius:8, padding:"8px 14px",
                       fontSize:13, fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, cursor:"pointer" }}>
                     {IC.save} Save
                   </button>
