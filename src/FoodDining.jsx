@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { uploadMenuImage } from "./firebase.js";
 import { useDragReorder } from "./useDrag.js";
 
@@ -6,6 +6,7 @@ const TYPES = ["Restaurant", "Bakery", "Cafe", "Canteen", "Fast Food", "Other"];
 
 const IC = {
   plus:   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{width:14,height:14,flexShrink:0}}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  search: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:16,height:16,flexShrink:0}}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
   edit:   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:14,height:14,flexShrink:0}}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
   del:    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:14,height:14,flexShrink:0}}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>,
   save:   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:14,height:14,flexShrink:0}}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
@@ -97,6 +98,56 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef();
 
+  const [search,      setSearch]      = useState("");
+  const [showSuggest, setShowSuggest] = useState(false);
+  const [highlightId, setHighlightId] = useState(null);
+  const searchWrapRef = useRef(null);
+  const inputRef      = useRef(null);
+  const timers        = useRef([]);
+
+  const query       = search.trim().toLowerCase();
+  const searching   = query.length > 0;
+  const suggestions = searching
+    ? dining.filter(d => (d.name || "").toLowerCase().includes(query)).slice(0, 8)
+    : [];
+
+  useEffect(() => {
+    const closeOutside = (e) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) setShowSuggest(false);
+    };
+    document.addEventListener("mousedown", closeOutside);
+    document.addEventListener("touchstart", closeOutside);
+    return () => {
+      document.removeEventListener("mousedown", closeOutside);
+      document.removeEventListener("touchstart", closeOutside);
+      timers.current.forEach(clearTimeout);
+    };
+  }, []);
+
+  const jumpTo = (d) => {
+    setSearch("");
+    setShowSuggest(false);
+    if (inputRef.current) inputRef.current.blur();
+    // small delay so the mobile keyboard has closed before we scroll
+    timers.current.push(setTimeout(() => {
+      const el = document.querySelector(`[data-dining-id="${d.id}"]`);
+      if (el) el.scrollIntoView({ behavior:"smooth", block:"center" });
+      setHighlightId(d.id);
+      timers.current.push(setTimeout(() => setHighlightId(null), 2200));
+    }, 120));
+  };
+
+  const renderName = (name) => {
+    const i = name.toLowerCase().indexOf(query);
+    if (i < 0) return name;
+    return (
+      <>
+        {name.slice(0, i)}
+        <strong style={{ color:T.navy }}>{name.slice(i, i + query.length)}</strong>
+        {name.slice(i + query.length)}
+      </>
+    );
+  };
 
   const { dragProps, reorderStyle } = useDragReorder(dining, reordered =>
     setData({ ...data, dining: reordered })
@@ -150,9 +201,72 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
         </h2>
         <p style={{ fontSize:13, color:T.muted, margin:0 }}>
           Restaurants, bakeries and cafes near NITC campus
-          {isAdmin && <span style={{ marginLeft:8, fontSize:11, color:T.muted }}>· Drag cards to reorder</span>}
+          {isAdmin && <span style={{ marginLeft:8, fontSize:11, color:T.muted }}>· {searching ? "Clear search to reorder" : "Drag cards to reorder"}</span>}
         </p>
       </div>
+
+      {dining.length > 0 && (
+        <div ref={searchWrapRef} style={{ position:"relative", zIndex:30, marginBottom:16 }}>
+          <div style={{ position:"relative" }}>
+            <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)",
+              color:T.muted, display:"flex", pointerEvents:"none" }}>
+              {IC.search}
+            </span>
+            <input
+              ref={inputRef}
+              type="text"
+              value={search}
+              autoComplete="off"
+              enterKeyHint="search"
+              placeholder="Search places by name…"
+              onChange={e => { setSearch(e.target.value); setShowSuggest(true); }}
+              onFocus={() => { if (searching) setShowSuggest(true); }}
+              onKeyDown={e => {
+                if (e.key === "Enter" && suggestions[0]) jumpTo(suggestions[0]);
+                if (e.key === "Escape") setShowSuggest(false);
+              }}
+              style={{ width:"100%", border:`1.5px solid ${T.border}`, borderRadius:10,
+                padding:"10px 38px 10px 36px", fontSize:16, boxSizing:"border-box",
+                background:T.inputBg, color:T.text, fontFamily:"inherit" }}/>
+            {search && (
+              <button
+                onClick={() => { setSearch(""); setShowSuggest(false); if (inputRef.current) inputRef.current.focus(); }}
+                aria-label="Clear search"
+                style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)",
+                  background:T.light, border:"none", borderRadius:"50%", width:22, height:22,
+                  color:T.muted, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                {IC.close}
+              </button>
+            )}
+          </div>
+
+          {showSuggest && searching && (
+            <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, right:0,
+              background:T.surface, border:`1px solid ${T.border}`, borderRadius:12,
+              boxShadow:"0 12px 32px rgba(0,0,0,.18)", overflow:"hidden",
+              maxHeight:280, overflowY:"auto" }}>
+              {suggestions.length === 0 ? (
+                <div style={{ padding:"14px 16px", fontSize:13, color:T.muted }}>No places found</div>
+              ) : suggestions.map(d => (
+                <button key={d.id} onClick={() => jumpTo(d)}
+                  style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+                    gap:10, padding:"11px 16px", border:"none", background:"none",
+                    borderBottom:`1px solid ${T.border}`, cursor:"pointer", textAlign:"left",
+                    fontSize:14, color:T.text, fontFamily:"inherit" }}>
+                  <span style={{ minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                    {renderName(d.name || "")}
+                  </span>
+                  <span style={{ background:TYPE_COLORS[d.type]||"#555", color:"#fff", fontSize:10,
+                    fontWeight:700, padding:"2px 8px", borderRadius:4, textTransform:"uppercase",
+                    letterSpacing:.6, flexShrink:0 }}>
+                    {d.type}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {isAdmin && (
         <button onClick={() => { setShowAdd(true); setForm(emptyForm()); setEditing(null); }}
@@ -196,9 +310,11 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
         const isEditingThis = editing === d.id;
 
         return (
-          <div key={d.id} {...(isAdmin ? dragProps(i) : {})}
+          <div key={d.id} data-dining-id={d.id} {...(isAdmin && !searching ? dragProps(i) : {})}
             style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:14,
-              marginBottom:12, overflow:"hidden", ...( isAdmin ? reorderStyle(i) : {} ) }}>
+              marginBottom:12, overflow:"hidden", transition:"box-shadow .35s ease",
+              ...( isAdmin && !searching ? reorderStyle(i) : {} ),
+              ...( highlightId === d.id ? { boxShadow:`0 0 0 3px ${T.navy}, 0 8px 24px rgba(0,48,135,.25)` } : {} ) }}>
 
             {isEditingThis ? (
               <div style={{ padding:16 }}>
@@ -221,7 +337,7 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
               <>
                 {/* Card header */}
                 <div style={{ padding:"14px 16px", display:"flex", alignItems:"flex-start", gap:10 }}>
-                  {isAdmin && <div style={{ paddingTop:2, flexShrink:0 }}>{IC.drag}</div>}
+                  {isAdmin && <div style={{ paddingTop:2, flexShrink:0, opacity: searching ? .35 : 1 }}>{IC.drag}</div>}
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:4 }}>
                       <span style={{ fontWeight:700, fontSize:15, color:T.text }}>{d.name}</span>
