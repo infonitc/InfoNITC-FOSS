@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import ImageViewer from "./ImageViewer.jsx";
 import { uploadMenuImage } from "./firebase.js";
 import { useDragReorder } from "./useDrag.js";
 
@@ -102,6 +103,7 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
   const [search,      setSearch]      = useState("");
   const [showSuggest, setShowSuggest] = useState(false);
   const [highlightId, setHighlightId] = useState(null);
+  const [viewer,      setViewer]      = useState(null); // { images, index }
   const searchWrapRef = useRef(null);
   const inputRef      = useRef(null);
   const timers        = useRef([]);
@@ -415,12 +417,14 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
                       textTransform:"uppercase", letterSpacing:.8, marginBottom:10 }}>📋 Menu</div>
                     <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
                       {d.menuImages.map((url, i) => (
-                        <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                        <button key={i} onClick={() => setViewer({ images: d.menuImages, index: i })}
+                          aria-label={`Open menu page ${i+1}`}
+                          style={{ background:"none", border:"none", padding:0, cursor:"pointer", display:"block" }}>
                           <img src={url} alt={`Menu ${i+1}`}
                             style={{ height:isMobile?140:200, width:"auto", maxWidth:"100%",
                               objectFit:"contain", borderRadius:10,
-                              border:`1px solid ${T.border}`, cursor:"pointer" }}/>
-                        </a>
+                              border:`1px solid ${T.border}`, display:"block" }}/>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -430,6 +434,10 @@ export default function FoodDiningSection({ data, setData, isAdmin, T, isMobile 
           </div>
         );
       })}
+
+      {viewer && (
+        <ImageViewer images={viewer.images} startIndex={viewer.index} onClose={() => setViewer(null)}/>
+      )}
     </div>
   );
 }
