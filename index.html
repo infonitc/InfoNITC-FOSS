@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-ui="classic">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -12,6 +12,39 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>InfoNITC – NIT Calicut Campus Portal</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var ui = localStorage.getItem('nitc_ui_version') === 'new' ? 'new' : 'classic';
+          var root = document.documentElement;
+          root.dataset.ui = ui;
+          if (ui === 'new') {
+            var dk = localStorage.getItem('nitc_dark');
+            var isDark = dk !== null ? dk === 'true' : true;
+            var oled = localStorage.getItem('nitc_oled') === 'true';
+            root.dataset.theme = isDark ? 'dark' : 'light';
+            root.dataset.color = localStorage.getItem('nitc_color_theme') || 'crimson';
+            root.dataset.glass = localStorage.getItem('nitc_glass_profile') || 'frosted';
+            root.dataset.reduceBlur = localStorage.getItem('nitc_reduce_blur') === 'true' ? 'true' : 'false';
+            var anim = localStorage.getItem('nitc_animations');
+            root.dataset.animations = anim === 'false' ? 'off' : 'on';
+            root.dataset.oled = oled ? 'true' : 'false';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', isDark ? (oled ? '#000000' : '#09090b') : '#f5f5f7');
+          }
+        } catch (e) {}
+      })();
+      window.__deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__deferredInstallPrompt = e;
+        window.dispatchEvent(new Event('nitc-install-ready'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__deferredInstallPrompt = null;
+        window.dispatchEvent(new Event('nitc-app-installed'));
+      });
+    </script>
   </head>
   <body>
     <div id="root"></div>
