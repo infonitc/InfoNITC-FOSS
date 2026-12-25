@@ -851,3 +851,29 @@ button, a { -webkit-tap-highlight-color: transparent; }
   border: 1px solid var(--lg-border);
   box-shadow: var(--lg-card-shadow);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   iOS Installed PWA Safe-Area Fix (Dynamic Island / Notch / Home Indicator)
+   Applies seamlessly to both Classic UI and New UI without affecting desktop/Android
+   ═══════════════════════════════════════════════════════════════════════════ */
+header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+main {
+  padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+}
+@media (min-width: 640px) {
+  main {
+    padding-left: max(20px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(20px, env(safe-area-inset-right, 0px)) !important;
+  }
+}
+@media (display-mode: standalone) {
+  html, body {
+    min-height: 100vh;
+  }
+}
