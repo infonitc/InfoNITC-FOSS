@@ -16,6 +16,7 @@ import AnnouncementManager, { AnnouncementBanner } from "./Announcement.jsx";
 import { Icon } from "./Icons.jsx";
 import NewUITour, { TOUR_STORAGE_KEY } from "./NewUITour.jsx";
 import GlassTabs from "./GlassTabs.jsx";
+import { OrigamiLogo, updateDynamicFavicon } from "../OrigamiLogo.jsx";
 
 const COLOR_THEMES = [
   {
@@ -525,36 +526,8 @@ function InstallButton({ T }) {
   );
 }
 
-function Logo({size=40, T}){
-  const stop1  = T?.logoStop1  || "#ff6482";
-  const stop2  = T?.logoStop2  || "#fa233b";
-  const bgEnd  = T?.logoBgEnd  || "#350b16";
-  const shadow = T?.logoShadow || "rgba(250,35,59,0.28)";
-  const uid    = T?.colorId    || "crimson";
-  return(
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" style={{filter:`drop-shadow(0 5px 14px ${shadow})`,flexShrink:0}}>
-      <defs>
-        <linearGradient id={`bcBg_${uid}`} x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#26262c"/>
-          <stop offset="55%" stopColor="#141418"/>
-          <stop offset="100%" stopColor={bgEnd}/>
-        </linearGradient>
-        <linearGradient id={`bcAccent_${uid}`} x1="10" y1="10" x2="18" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={stop1}/>
-          <stop offset="100%" stopColor={stop2}/>
-        </linearGradient>
-        <linearGradient id={`bcRim_${uid}`} x1="0" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.42)"/>
-          <stop offset="100%" stopColor="rgba(255,255,255,0.06)"/>
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="13" fill={`url(#bcBg_${uid})`}/>
-      <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.25" stroke={`url(#bcRim_${uid})`} strokeWidth="1.5"/>
-      <circle cx="14" cy="13.2" r="3.5" fill={`url(#bcAccent_${uid})`}/>
-      <rect x="11.4" y="19" width="5.2" height="17" rx="2.6" fill={`url(#bcAccent_${uid})`}/>
-      <path d="M21.8 36V19h4.4l7.2 11.4V19h4.4v17h-4.4l-7.2-11.4V36h-4.4z" fill="#f5f5f7"/>
-    </svg>
-  );
+function Logo({ size = 40, T }) {
+  return <OrigamiLogo size={size} T={T} />;
 }
 
 function DarkToggle({dark,toggle}){
@@ -916,7 +889,7 @@ function getBusStatus(timings){
 }
 
 export default function NewApp({
-  data, setData, saving, saveMsg, isAdmin, setIsAdmin, appLoading, section, setSection: setSectionProp, onSwitchUI,
+  data, setData, saving, saveMsg, isAdmin, setIsAdmin, appLoading, section, setSection: setSectionProp, onSwitchUI, splashDone = true,
 }){
   const [slideDir,     setSlideDir]     = useState("none");
   const [showLogin,    setShowLogin]    = useState(false);
@@ -941,14 +914,14 @@ export default function NewApp({
   const isOnline = useOnlineStatus();
 
   useEffect(() => {
-    if (appLoading) return;
+    if (appLoading || !splashDone) return;
     try {
       if (localStorage.getItem(TOUR_STORAGE_KEY) !== "done") {
-        const timer = setTimeout(() => setShowTour(true), 360);
+        const timer = setTimeout(() => setShowTour(true), 320);
         return () => clearTimeout(timer);
       }
     } catch {}
-  }, [appLoading]);
+  }, [appLoading, splashDone]);
 
   const navScrollRef = useRef(null);
   const navDropRef   = useRef(null);
@@ -968,6 +941,7 @@ export default function NewApp({
     document.body.style.color = "";
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? (oled ? "#000000" : "#09090b") : "#f5f5f7");
+    updateDynamicFavicon(colorTheme);
   }, [dark, colorTheme, glassProfile, reduceBlur, animations, oled]);
 
   // Close section dropdown on outside click or Escape (immune to header backdrop-filter containing block)
