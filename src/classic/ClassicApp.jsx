@@ -13,6 +13,7 @@ import NutritionPopup from "./NutritionPopup.jsx";
 import { getRotationalNutrition, getEMessNutrition } from "../nutritionData.js";
 import LostFound from "./LostFound.jsx";
 import AnnouncementManager, { AnnouncementBanner } from "./Announcement.jsx";
+import { OrigamiLogo, updateDynamicFavicon } from "../OrigamiLogo.jsx";
 
 function makeTheme(dark) {
   return dark ? {
@@ -366,23 +367,8 @@ function InstallButton() {
   );
 }
 
-function Logo({size=40}){
-  return(
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none">
-      <defs>
-        <linearGradient id="lg1" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1a5cbf"/><stop offset="100%" stopColor="#003087"/>
-        </linearGradient>
-        <linearGradient id="lg2" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60a5fa"/><stop offset="100%" stopColor="#a5f3fc"/>
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="13" fill="url(#lg1)"/>
-      <circle cx="14" cy="13" r="3.5" fill="url(#lg2)"/>
-      <rect x="11.5" y="19" width="5" height="17" rx="2.5" fill="url(#lg2)"/>
-      <path d="M22 36V19h4.5l7 11.5V19H38v17h-4.5L26.5 24.5V36H22z" fill="white"/>
-    </svg>
-  );
+function Logo({ size = 40 }) {
+  return <OrigamiLogo size={size} classic />;
 }
 
 function DarkToggle({dark,toggle}){
@@ -540,6 +526,7 @@ export default function ClassicApp({
     document.body.style.color = T.text;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#060a1a" : "#003087");
+    updateDynamicFavicon("classic");
   },[T, dark]);
 
   const handleLogout=async()=>{await logoutAdmin();setIsAdmin(false);};
