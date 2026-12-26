@@ -105,19 +105,38 @@ function useSwipe(onSwipeLeft, onSwipeRight) {
   const touchStartY = useRef(null);
 
   const onTouchStart = (e) => {
+    if (e.touches.length > 1) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
+    if (document.body.style.overflow === "hidden") {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
+    if (window.visualViewport && window.visualViewport.scale > 1.02) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
   };
 
   const onTouchEnd = (e) => {
     if (touchStartX.current === null) return;
+    if (document.body.style.overflow === "hidden" || (window.visualViewport && window.visualViewport.scale > 1.02)) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     const dy = e.changedTouches[0].clientY - touchStartY.current;
 
-    // Only trigger if horizontal swipe is dominant (not scrolling vertically)
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
-      if (dx < 0) onSwipeLeft();   // swipe left  → next section
-      else        onSwipeRight();  // swipe right → previous section
+      if (dx < 0) onSwipeLeft();
+      else        onSwipeRight();
     }
     touchStartX.current = null;
     touchStartY.current = null;
